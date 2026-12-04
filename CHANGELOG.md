@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
 ### Added
 
 - Radio Thermostat Wi-Fi thermostats (CT30, CT50, CT80, 3M Filtrete) on the local network, by their IP
@@ -23,4 +25,5 @@ the notes of the version's GitHub Release.
 - "Check the thermostats" button in the configuration.
 - Documentation in English, French, German and Spanish.
 
-[Unreleased]: https://github.com/guim31/gladys-radio-thermostat/commits/main
+[Unreleased]: https://github.com/guim31/gladys-radio-thermostat/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-radio-thermostat/releases/tag/v1.0.0
