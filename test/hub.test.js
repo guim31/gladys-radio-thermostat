@@ -464,6 +464,14 @@ test('widget nudge: refused, not clamped, from a setpoint outside the range', as
   assert.equal(ack.success, false);
   assert.match(ack.error.en, /out of range: 40 to 90 °F/);
   assert.deepEqual(thermostat.posts(), []);
+  const back = await world.fake.widgetAction(
+    'thermostat',
+    'cool_down',
+    {},
+    { settings: { device: deviceExternalId(world.gladys, 'ct50') } },
+  );
+  assert.equal(back.success, true, JSON.stringify(back.error));
+  assert.deepEqual(thermostat.posts().at(-1), { tmode: 2, t_cool: 90 });
 });
 
 test('two quick nudges make a whole degree', async (t) => {
@@ -483,4 +491,30 @@ test('a read still running is not queued again by the timer', async (t) => {
   const reads = t.mock.method(world.hub, 'read');
   await Promise.all([world.hub.pollAll(), world.hub.pollAll(), world.hub.pollAll()]);
   assert.equal(reads.mock.callCount(), 1);
+});
+
+test('a command never reaches another thermostat that took the address', async (t) => {
+  const world = await createdWorld(t);
+  const [ct50] = world.thermostats;
+  const device = deviceOf(world, 'ct50');
+  const [host, port] = ct50.address.split(':');
+  ct50.online = false;
+  for (let read = 0; read < 3; read += 1) {
+    await world.hub.pollAll();
+  }
+  await ct50.stop();
+  const ct80 = await new FakeThermostat('ct80').start(Number(port), host);
+  t.after(() => ct80.stop());
+  for (const [key, value] of [
+    [FEATURE_KEYS.TARGET_HEAT, 25],
+    [FEATURE_KEYS.FAN_MODE, 3],
+  ]) {
+    const ack = await world.fake.setValue(
+      device,
+      { external_id: featureId(world.gladys, 'ct50', key) },
+      value,
+    );
+    assert.equal(ack.success, false, key);
+  }
+  assert.deepEqual(ct80.posts(), []);
 });

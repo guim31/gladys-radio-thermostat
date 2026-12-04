@@ -675,8 +675,13 @@ export class ThermostatHub {
    * setpoints the command is built from are never older than the command.
    */
   async freshRead(record, { forceTargets = false } = {}) {
+    const uuid = record.info?.uuid;
     if (!(await this.read(record, { forceTargets }))) {
       throw new ActionFailure(ERRORS.unreachable);
+    }
+    if (record.info?.uuid !== uuid) {
+      // Another thermostat answers at this address: the command was for the old one.
+      throw new ActionFailure(ERRORS.unknownDevice);
     }
   }
 
@@ -759,6 +764,7 @@ export class ThermostatHub {
       if (fmode === undefined || (fmode === FMODE.CIRCULATE && !isCT80(record.info.model))) {
         throw new ActionFailure(ERRORS.invalidValue);
       }
+      await this.freshRead(record);
       await this.send(record, { fmode });
       this.applied(record, 'fan', { fmode });
       logger.info(`${this.label(record)}: fan set to ${FAN_KEYS[fmode]}`);
@@ -771,6 +777,7 @@ export class ThermostatHub {
     this.assertControl();
     const record = this.require(deviceExternalId);
     await this.exclusive(record, async () => {
+      await this.freshRead(record);
       await this.send(record, { hold: hold ? 1 : 0 });
       record.readings.hold = hold ? 1 : 0;
       logger.info(`${this.label(record)}: ${hold ? 'setpoint held' : 'back to the schedule'}`);
@@ -798,9 +805,15 @@ export class ThermostatHub {
       if (typeof current !== 'number') {
         throw new ActionFailure(ERRORS.unreachable);
       }
-      const value = setpointValue(current, unit) + steps * 0.5;
-      // Outside the range Gladys writes (set at the thermostat): refused, never clamped
-      // the other way.
+      const range = SETPOINT_RANGE[unit];
+      let value = setpointValue(current, unit) + steps * 0.5;
+      // Set outside the range Gladys writes (at the thermostat): a step back
+      // towards the range goes to its bound, a step further away is refused.
+      if (steps < 0 && value > range.max) {
+        value = range.max;
+      } else if (steps > 0 && value < range.min) {
+        value = range.min;
+      }
       this.checkRange(record, key, value);
       await this.applySetpoint(record, key, value);
       return value;
