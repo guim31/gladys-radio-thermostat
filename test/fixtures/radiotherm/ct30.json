@@ -1,0 +1,24 @@
+{
+  "_source": "Reconstructed from the Radio Thermostat Wi-Fi API documentation (v1.3) and the radiotherm library ('CT30 V1.99', a 3M-50 / Filtrete reports a CT30); identifiers invented; no name set on this one.",
+  "sys": {
+    "uuid": "5cdad4000c03",
+    "api_version": 93,
+    "fw_version": "1.04.64",
+    "wlan_fw_version": "v10.99839"
+  },
+  "name": { "name": "" },
+  "model": { "model": "CT30 V1.99" },
+  "tstat": {
+    "temp": 79.0,
+    "tmode": 2,
+    "fmode": 2,
+    "override": 1,
+    "hold": 0,
+    "t_heat": 64.0,
+    "t_cool": 77.5,
+    "tstate": 0,
+    "fstate": 1,
+    "time": { "day": 5, "hour": 9, "minute": 30 },
+    "t_type_post": 0
+  }
+}

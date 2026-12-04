@@ -30,6 +30,10 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores in `/data` only the list of the thermostats it has seen (address, MAC-based identifier,
+model, name). It holds no password, token or key: the thermostat's local API has no authentication. It talks
+only to the IPv4 addresses entered in the configuration, over plain HTTP on the local network, and to Gladys.
+
 Out of scope: Gladys Assistant itself (see its
-[security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+[security policy](https://github.com/GladysAssistant/Gladys/security/policy)), and the thermostats and their
+firmware: their HTTP API is open to the whole local network by design.

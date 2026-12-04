@@ -1,0 +1,26 @@
+{
+  "_source": "Reconstructed from the Radio Thermostat Wi-Fi API documentation (v1.3), the radiotherm library (CT80 Rev B: program_mode, /tstat/humidity) and Home Assistant radiotherm; identifiers invented.",
+  "sys": {
+    "uuid": "5cdad4000b02",
+    "api_version": 113,
+    "fw_version": "1.09.62",
+    "wlan_fw_version": "v10.105576"
+  },
+  "name": { "name": "Upstairs" },
+  "model": { "model": "CT80 Rev B2 V1.03" },
+  "humidity": { "humidity": 41 },
+  "tstat": {
+    "temp": 75.5,
+    "tmode": 3,
+    "fmode": 1,
+    "override": 0,
+    "hold": 0,
+    "t_heat": 66.0,
+    "t_cool": 76.0,
+    "tstate": 2,
+    "fstate": 1,
+    "program_mode": 0,
+    "time": { "day": 4, "hour": 14, "minute": 5 },
+    "t_type_post": 0
+  }
+}

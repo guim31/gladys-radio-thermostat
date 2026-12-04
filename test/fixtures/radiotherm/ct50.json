@@ -1,0 +1,24 @@
+{
+  "_source": "Reconstructed from the Radio Thermostat Wi-Fi API documentation (v1.3) and the radiotherm library tests (model string 'CT50 V1.94'); identifiers invented.",
+  "sys": {
+    "uuid": "5cdad4000a01",
+    "api_version": 113,
+    "fw_version": "1.04.84",
+    "wlan_fw_version": "v10.105576"
+  },
+  "name": { "name": "Living room" },
+  "model": { "model": "CT50 V1.94" },
+  "tstat": {
+    "temp": 68.5,
+    "tmode": 1,
+    "fmode": 0,
+    "override": 0,
+    "hold": 0,
+    "t_heat": 68.0,
+    "t_cool": 78.0,
+    "tstate": 1,
+    "fstate": 1,
+    "time": { "day": 2, "hour": 18, "minute": 42 },
+    "t_type_post": 0
+  }
+}
