@@ -332,10 +332,7 @@ test('"Check the thermostats": green with the answers, red when none answers', a
   const world = await createdWorld(t);
   let ack = await world.fake.action('check', {});
   assert.equal(ack.success, true, JSON.stringify(ack.error));
-  assert.match(
-    ack.data.fr ?? ack.data.message?.fr ?? JSON.stringify(ack.data),
-    /1 adresse\(s\), 1 répondent/,
-  );
+  assert.match(ack.data.message.fr, /1 adresse\(s\), 1 répondent : Living room \(CT50\)/);
   world.thermostats[0].online = false;
   ack = await world.fake.action('check', {});
   assert.equal(ack.success, false);
