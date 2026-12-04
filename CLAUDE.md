@@ -31,16 +31,21 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK wiring only (registerHandlers, shutdown, connect)
+src/app.js                        every SDK handler, registered on a GladysIntegration or the fake
+src/hub.js                        thermostats: identification, read timer, states, commands, triggers
+src/radiotherm/client.js          HTTP client of one thermostat (queue, time-outs, busy detection)
+src/devices.js                    Gladys device and features of a thermostat, feature names, value labels
+src/units.js                      °F <-> °C, setpoints to the half degree, ranges
+src/widgets.js                    dashboard widget `thermostat`
+src/scenes.js                     scene action `set_hold`
+src/texts.js                      texts sent to Gladys (errors, check report, triggers), ActionFailure
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+src/store.js, src/problems.js     /data persistence, "said once" logging of repeated failures
+gladys-assistant-integration.json manifest: name, config_schema, actions, triggers, widget...
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (mandatory, same sections)
+test/                             node --test, against the SDK's fake Gladys and fake thermostats over HTTP
+test/helpers/fakeThermostat.js    the fake thermostat (also served by tools/fake-thermostat.mjs)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -259,3 +264,32 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## Radio Thermostat (propre à cette intégration)
+
+- **API** : « Radio Thermostat Wi-Fi API » (RTCOA, v1.3), HTTP JSON sans authentification sur le port 80.
+  `GET /sys` (uuid = MAC, firmware, api_version), `/sys/name`, `/tstat/model` (« CT50 V1.94 »,
+  « CT80 Rev B2 V1.03 »), `/tstat` (état), `/tstat/ttemp` (les deux consignes), `/tstat/humidity` (CT80,
+  -1 sans sonde) ; `POST /tstat` avec `tmode`, `t_heat`, `t_cool`, `fmode`, `hold`, réponse `{"success":0}`,
+  erreur `{"error_msg": …}`. Toujours en **°F**, consignes au demi-degré (Home Assistant arrondit à 0,5 °F).
+- **`/tstat` ne donne que la consigne du mode en cours** (`t_heat` en chauffage, `t_cool` en clim, aucune à
+  l'arrêt ni, prudemment, en auto) : l'autre vient de `/tstat/ttemp`, lu au plus toutes les 5 min, au
+  changement de mode et après une commande.
+- **Lents et mono-requête** : file par thermostat, pause de 300 ms, délai de 20 s, `Connection: close`, un
+  verrou par thermostat autour d'une lecture complète ou d'une commande. Des valeurs **-1** dans `/tstat` =
+  occupé (radiotherm) : relu au tour suivant, sans compter comme une panne.
+- **Un `t_heat` seul fait passer le thermostat en chauffage** (Home Assistant) : on envoie toujours `tmode`
+  avec la consigne ; à l'arrêt on refuse la consigne, une consigne de l'autre mode aussi (sauf en auto).
+  Passer en chauffage ou clim efface la consigne sur certains firmwares (openHAB) : on renvoie la consigne connue.
+- **Correspondances** : `tmode` = `THERMOSTAT_MODE`, `tstate` = `THERMOSTAT_OPERATING_STATE` (mêmes valeurs,
+  types publiés en 5.2.0, d'où `gladys_version >=5.2.0`) ; `fmode` 0/1/2 → `FAN_MODE` AUTO 4 / LOW 1 / HIGH 3,
+  restreint par `supported_options` (circulation : CT80 seulement).
+- **Unité** : choisie dans la configuration pour les nouveaux appareils ; ensuite on suit l'unité de la
+  fonctionnalité créée (`unitOf`), jamais la configuration, pour ne pas mélanger °C et °F dans l'historique.
+- **Pilotage désactivé par défaut** (`allow_control`) : chauffage et clim, règle de Guilhem. Les
+  fonctionnalités restent publiées en écriture (le `read_only` est figé à la création) et la commande est
+  refusée en rouge, avec republication de la vraie valeur.
+- **« Modifié sur le thermostat »** : une consigne qui bouge sans `override` ni `hold` vient du programme (pas
+  de déclencheur) ; les commandes de Gladys sont ignorées pendant 3 min.
+- Découverte du fabricant (« WM-DISCOVER » en multicast 239.255.255.250:1900, réponse en unicast) : ni SSDP
+  standard ni broadcast, donc hors de portée de la découverte médiée du cœur. Saisie de l'IP.

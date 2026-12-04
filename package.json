@@ -1,8 +1,8 @@
 {
-  "name": "gladys-integration-template-js",
+  "name": "gladys-radio-thermostat",
   "version": "1.0.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "Gladys Assistant integration for Radio Thermostat Wi-Fi thermostats (CT30, CT50, CT80, 3M Filtrete), over their local HTTP API.",
   "type": "module",
   "main": "index.js",
   "scripts": {

@@ -1,177 +1,582 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Radio Thermostat",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Radio Thermostat and 3M Filtrete Wi-Fi thermostats, locally: temperature, setpoints, modes.",
+    "fr": "Thermostats Wi-Fi Radio Thermostat et 3M Filtrete en local : température, consignes, modes.",
+    "de": "WLAN-Thermostate von Radio Thermostat und 3M Filtrete lokal: Temperatur, Sollwerte, Modi.",
+    "es": "Termostatos wifi Radio Thermostat y 3M Filtrete en local: temperatura, consignas, modos."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "docker_image": "ghcr.io/guim31/gladys-radio-thermostat:1.0.0",
+  "gladys_version": ">=5.2.0",
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-radio-thermostat/main/cover.png",
+  "categories": ["climate"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Connecting your thermostats",
+        "fr": "Connecter vos thermostats",
+        "de": "Thermostate verbinden",
+        "es": "Conectar sus termostatos"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Gladys reads the Radio Thermostat Wi-Fi thermostats (CT30, CT50, CT80, 3M Filtrete) on your local network, without any cloud. Enter their IP address below (a fixed address in your router is best). Not affiliated with Radio Thermostat Company of America or 3M.",
+        "fr": "Gladys lit les thermostats Wi-Fi Radio Thermostat (CT30, CT50, CT80, 3M Filtrete) sur votre réseau local, sans aucun cloud. Saisissez leur adresse IP ci-dessous (une adresse fixe dans votre box est préférable). Sans lien avec Radio Thermostat Company of America ni 3M.",
+        "de": "Gladys liest die WLAN-Thermostate von Radio Thermostat (CT30, CT50, CT80, 3M Filtrete) in deinem lokalen Netz, ohne Cloud. Gib unten ihre IP-Adresse ein (am besten eine feste Adresse im Router). Keine Verbindung zu Radio Thermostat Company of America oder 3M.",
+        "es": "Gladys lee los termostatos wifi Radio Thermostat (CT30, CT50, CT80, 3M Filtrete) en su red local, sin ninguna nube. Introduzca su dirección IP abajo (mejor una dirección fija en su router). Sin relación con Radio Thermostat Company of America ni 3M."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-radio-thermostat/blob/main/docs/en.md",
+          "label": {
+            "en": "Setup guide",
+            "fr": "Guide d'installation",
+            "de": "Einrichtungsanleitung",
+            "es": "Guía de instalación"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "hosts",
+      "type": "string",
+      "label": {
+        "en": "IP addresses of the thermostats",
+        "fr": "Adresses IP des thermostats",
+        "de": "IP-Adressen der Thermostate",
+        "es": "Direcciones IP de los termostatos"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
       "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+        "en": "Separated by commas. Your router lists them (often named \"thermostat\").",
+        "fr": "Séparées par des virgules. Votre box les affiche (souvent nommées « thermostat »).",
+        "de": "Durch Kommas getrennt. Dein Router zeigt sie an (oft „thermostat“ genannt).",
+        "es": "Separadas por comas. Su router las muestra (a menudo llamadas «thermostat»)."
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "placeholder": {
+        "en": "e.g. 192.168.1.50, 192.168.1.51",
+        "fr": "ex. 192.168.1.50, 192.168.1.51",
+        "de": "z. B. 192.168.1.50, 192.168.1.51",
+        "es": "p. ej. 192.168.1.50, 192.168.1.51"
+      },
       "required": false,
-      "default": "celsius",
+      "default": ""
+    },
+    {
+      "key": "poll_interval",
+      "type": "select",
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Intervalle de rafraîchissement",
+        "de": "Aktualisierungsintervall",
+        "es": "Intervalo de actualización"
+      },
+      "description": {
+        "en": "How often each thermostat is read. These thermostats are slow: one minute is a good pace.",
+        "fr": "Fréquence de lecture de chaque thermostat. Ces thermostats sont lents : une minute est un bon rythme.",
+        "de": "Wie oft jedes Thermostat gelesen wird. Diese Thermostate sind langsam: eine Minute ist ein gutes Tempo.",
+        "es": "Frecuencia de lectura de cada termostato. Estos termostatos son lentos: un minuto es un buen ritmo."
+      },
+      "required": false,
+      "default": "60",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "30",
+          "label": {
+            "en": "30 seconds",
+            "fr": "30 secondes",
+            "de": "30 Sekunden",
+            "es": "30 segundos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "1 minute",
+            "fr": "1 minute",
+            "de": "1 Minute",
+            "es": "1 minuto"
+          }
+        },
+        {
+          "value": "120",
+          "label": {
+            "en": "2 minutes",
+            "fr": "2 minutes",
+            "de": "2 Minuten",
+            "es": "2 minutos"
+          }
+        },
+        {
+          "value": "300",
+          "label": {
+            "en": "5 minutes",
+            "fr": "5 minutes",
+            "de": "5 Minuten",
+            "es": "5 minutos"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "temperature_unit",
+      "type": "select",
+      "label": {
+        "en": "Temperature unit",
+        "fr": "Unité de température",
+        "de": "Temperatureinheit",
+        "es": "Unidad de temperatura"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Unit of the new devices. The thermostat itself always works in °F: Gladys converts, to the half degree.",
+        "fr": "Unité des nouveaux appareils. Le thermostat travaille toujours en °F : Gladys convertit, au demi-degré près.",
+        "de": "Einheit der neuen Geräte. Das Thermostat arbeitet immer in °F: Gladys rechnet um, auf ein halbes Grad genau.",
+        "es": "Unidad de los nuevos dispositivos. El termostato trabaja siempre en °F: Gladys convierte, al medio grado."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "celsius",
+      "options": [
+        {
+          "value": "celsius",
+          "label": {
+            "en": "Celsius (°C)",
+            "fr": "Celsius (°C)",
+            "de": "Celsius (°C)",
+            "es": "Celsius (°C)"
+          }
+        },
+        {
+          "value": "fahrenheit",
+          "label": {
+            "en": "Fahrenheit (°F)",
+            "fr": "Fahrenheit (°F)",
+            "de": "Fahrenheit (°F)",
+            "es": "Fahrenheit (°F)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "allow_control",
+      "type": "boolean",
+      "label": {
+        "en": "Allow Gladys to control the thermostats",
+        "fr": "Autoriser Gladys à piloter les thermostats",
+        "de": "Gladys darf die Thermostate steuern",
+        "es": "Permitir que Gladys controle los termostatos"
+      },
+      "description": {
+        "en": "Off by default: Gladys only reads. On: setpoints, mode, fan and schedule can be changed from Gladys, its scenes and the widget.",
+        "fr": "Désactivé par défaut : Gladys ne fait que lire. Activé : consignes, mode, ventilation et programme se changent depuis Gladys, ses scènes et le widget.",
+        "de": "Standardmäßig aus: Gladys liest nur. An: Sollwerte, Modus, Lüfter und Programm lassen sich in Gladys, seinen Szenen und im Widget ändern.",
+        "es": "Desactivado por defecto: Gladys solo lee. Activado: consignas, modo, ventilador y programa se cambian desde Gladys, sus escenas y el widget."
+      },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "setpoint_hold",
+      "type": "boolean",
+      "label": {
+        "en": "Hold the setpoints set by Gladys",
+        "fr": "Maintenir les consignes envoyées par Gladys",
+        "de": "Von Gladys gesetzte Sollwerte halten",
+        "es": "Mantener las consignas enviadas por Gladys"
+      },
+      "description": {
+        "en": "Off: a setpoint from Gladys lasts until the next period of the thermostat schedule. On: it stays until the schedule is resumed.",
+        "fr": "Désactivé : une consigne de Gladys dure jusqu'à la période suivante du programme du thermostat. Activé : elle reste jusqu'à la reprise du programme.",
+        "de": "Aus: Ein Sollwert von Gladys gilt bis zur nächsten Phase des Thermostat-Programms. An: Er bleibt, bis das Programm fortgesetzt wird.",
+        "es": "Desactivado: una consigna de Gladys dura hasta el siguiente periodo del programa del termostato. Activado: se mantiene hasta reanudar el programa."
+      },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the device names",
+        "fr": "Langue des noms des appareils",
+        "de": "Sprache der Gerätenamen",
+        "es": "Idioma de los nombres"
+      },
+      "description": {
+        "en": "Names given to new devices, their features, the fan options and the trigger messages.",
+        "fr": "Noms donnés aux nouveaux appareils, à leurs fonctionnalités, aux options de ventilation et aux messages des déclencheurs.",
+        "de": "Namen für neue Geräte, ihre Funktionen, die Lüfteroptionen und die Meldungen der Auslöser.",
+        "es": "Nombres de los nuevos dispositivos, sus funciones, las opciones del ventilador y los mensajes de los disparadores."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "check",
+      "label": {
+        "en": "Check the thermostats",
+        "fr": "Vérifier les thermostats",
+        "de": "Thermostate prüfen",
+        "es": "Comprobar los termostatos"
+      },
+      "description": {
+        "en": "Reads every address now and reports which thermostats answer.",
+        "fr": "Lit chaque adresse maintenant et indique quels thermostats répondent.",
+        "de": "Liest jede Adresse jetzt und zeigt, welche Thermostate antworten.",
+        "es": "Lee cada dirección ahora e indica qué termostatos responden."
+      },
+      "timeout_seconds": 120
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "changed_on_thermostat",
+      "label": {
+        "en": "Changed on the thermostat",
+        "fr": "Modifié sur le thermostat",
+        "de": "Am Thermostat geändert",
+        "es": "Cambiado en el termostato"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "Someone changed the mode, a setpoint or the fan on the thermostat itself (its buttons or its app), not Gladys nor its schedule.",
+        "fr": "Quelqu'un a changé le mode, une consigne ou la ventilation sur le thermostat lui-même (ses boutons ou son appli), pas Gladys ni son programme.",
+        "de": "Jemand hat Modus, Sollwert oder Lüfter am Thermostat selbst geändert (Tasten oder App), nicht Gladys und nicht sein Programm.",
+        "es": "Alguien cambió el modo, una consigna o el ventilador en el propio termostato (sus botones o su app), no Gladys ni su programa."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Thermostat",
+            "fr": "Thermostat",
+            "de": "Thermostat",
+            "es": "Termostato"
+          }
         },
         {
-          "key": "target",
+          "key": "changed",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "What",
+            "fr": "Quoi",
+            "de": "Was",
+            "es": "Qué"
+          },
+          "description": {
+            "en": "Leave empty for all.",
+            "fr": "Laissez vide pour tout.",
+            "de": "Leer lassen für alles.",
+            "es": "Déjelo vacío para todo."
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "mode",
+              "label": {
+                "en": "Mode changed",
+                "fr": "Mode modifié",
+                "de": "Modus geändert",
+                "es": "Modo cambiado"
+              }
+            },
+            {
+              "value": "heat-setpoint",
+              "label": {
+                "en": "Heating setpoint changed",
+                "fr": "Consigne de chauffage modifiée",
+                "de": "Heiz-Solltemperatur geändert",
+                "es": "Consigna de calefacción cambiada"
+              }
+            },
+            {
+              "value": "cool-setpoint",
+              "label": {
+                "en": "Cooling setpoint changed",
+                "fr": "Consigne de climatisation modifiée",
+                "de": "Kühl-Solltemperatur geändert",
+                "es": "Consigna de refrigeración cambiada"
+              }
+            },
+            {
+              "value": "fan",
+              "label": {
+                "en": "Fan changed",
+                "fr": "Ventilation modifiée",
+                "de": "Lüfter geändert",
+                "es": "Ventilador cambiado"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "changed",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "What changed (mode, heat-setpoint…)",
+            "fr": "Ce qui a changé (mode, heat-setpoint…)",
+            "de": "Was sich geändert hat (mode, heat-setpoint…)",
+            "es": "Qué cambió (mode, heat-setpoint…)"
+          }
+        },
+        {
+          "key": "previous",
+          "type": "string",
+          "label": {
+            "en": "Previous value",
+            "fr": "Valeur précédente",
+            "de": "Vorheriger Wert",
+            "es": "Valor anterior"
+          }
+        },
+        {
+          "key": "current",
+          "type": "string",
+          "label": {
+            "en": "New value",
+            "fr": "Nouvelle valeur",
+            "de": "Neuer Wert",
+            "es": "Nuevo valor"
+          }
+        },
+        {
+          "key": "message",
+          "type": "string",
+          "label": {
+            "en": "Ready-made message",
+            "fr": "Message prêt à envoyer",
+            "de": "Fertige Meldung",
+            "es": "Mensaje listo"
+          }
+        }
+      ]
+    },
+    {
+      "key": "thermostat_offline",
+      "label": {
+        "en": "Thermostat not answering",
+        "fr": "Thermostat injoignable",
+        "de": "Thermostat antwortet nicht",
+        "es": "Termostato sin respuesta"
+      },
+      "description": {
+        "en": "A thermostat stopped answering (about three reads in a row). Once, until it answers again.",
+        "fr": "Un thermostat ne répond plus (environ trois lectures de suite). Une fois, jusqu'à ce qu'il réponde de nouveau.",
+        "de": "Ein Thermostat antwortet nicht mehr (etwa drei Abfragen hintereinander). Einmal, bis es wieder antwortet.",
+        "es": "Un termostato dejó de responder (unas tres lecturas seguidas). Una vez, hasta que vuelva a responder."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Thermostat",
+            "fr": "Thermostat",
+            "de": "Thermostat",
+            "es": "Termostato"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "host",
+          "type": "string",
+          "label": {
+            "en": "IP address",
+            "fr": "Adresse IP",
+            "de": "IP-Adresse",
+            "es": "Dirección IP"
+          }
+        },
+        {
+          "key": "message",
+          "type": "string",
+          "label": {
+            "en": "Ready-made message",
+            "fr": "Message prêt à envoyer",
+            "de": "Fertige Meldung",
+            "es": "Mensaje listo"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "set_hold",
+      "label": {
+        "en": "Hold or resume the schedule",
+        "fr": "Maintenir ou reprendre le programme",
+        "de": "Halten oder Programm fortsetzen",
+        "es": "Mantener o reanudar el programa"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Holds the current setpoint (the schedule of the thermostat stops changing it), or lets the thermostat follow its schedule again.",
+        "fr": "Maintient la consigne actuelle (le programme du thermostat ne la change plus), ou laisse le thermostat suivre de nouveau son programme.",
+        "de": "Hält den aktuellen Sollwert (das Programm des Thermostats ändert ihn nicht mehr) oder lässt das Thermostat wieder seinem Programm folgen.",
+        "es": "Mantiene la consigna actual (el programa del termostato deja de cambiarla) o deja que el termostato siga de nuevo su programa."
+      },
+      "timeout_seconds": 60,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Thermostat",
+            "fr": "Thermostat",
+            "de": "Thermostat",
+            "es": "Termostato"
+          },
           "required": true
-        }
-      ],
-      "outputs": [
+        },
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "state",
+          "type": "select",
+          "required": true,
+          "label": {
+            "en": "Schedule",
+            "fr": "Programme",
+            "de": "Programm",
+            "es": "Programa"
+          },
+          "options": [
+            {
+              "value": "hold",
+              "label": {
+                "en": "Hold the setpoint",
+                "fr": "Maintenir la consigne",
+                "de": "Sollwert halten",
+                "es": "Mantener la consigna"
+              }
+            },
+            {
+              "value": "schedule",
+              "label": {
+                "en": "Follow the schedule",
+                "fr": "Suivre le programme",
+                "de": "Programm folgen",
+                "es": "Seguir el programa"
+              }
+            }
+          ]
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "thermostat",
+      "label": {
+        "en": "Radio Thermostat",
+        "fr": "Radio Thermostat",
+        "de": "Radio Thermostat",
+        "es": "Radio Thermostat"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Temperature, what it does now, setpoint, schedule and half-degree buttons.",
+        "fr": "Température, ce qu'il fait, consigne, programme et boutons au demi-degré.",
+        "de": "Temperatur, was es gerade tut, Sollwert, Programm und Tasten in halben Grad.",
+        "es": "Temperatura, qué hace ahora, consigna, programa y botones de medio grado."
+      },
+      "icon": "thermometer",
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Thermostat",
+            "fr": "Thermostat",
+            "de": "Thermostat",
+            "es": "Termostato"
+          },
+          "required": true
+        },
+        {
+          "key": "show_humidity",
+          "type": "boolean",
+          "label": {
+            "en": "Show the humidity (CT80)",
+            "fr": "Afficher l'humidité (CT80)",
+            "de": "Luftfeuchtigkeit zeigen (CT80)",
+            "es": "Mostrar la humedad (CT80)"
+          },
+          "required": false,
+          "default": true
+        },
+        {
+          "key": "show_setpoint_buttons",
+          "type": "boolean",
+          "label": {
+            "en": "Show the setpoint buttons",
+            "fr": "Afficher les boutons de consigne",
+            "de": "Sollwert-Tasten zeigen",
+            "es": "Mostrar los botones de consigna"
+          },
+          "required": false,
+          "default": true
+        },
+        {
+          "key": "show_hold_button",
+          "type": "boolean",
+          "label": {
+            "en": "Show the hold button",
+            "fr": "Afficher le bouton de maintien",
+            "de": "Halte-Taste zeigen",
+            "es": "Mostrar el botón de mantener"
+          },
+          "required": false,
+          "default": false
+        }
+      ],
+      "action_timeout_seconds": 60
     }
   ]
 }

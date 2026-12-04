@@ -1,45 +1,102 @@
 // -----------------------------------------------------------------------------
-// Integration configuration.
-//
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// Integration configuration: defaults (they mirror the `default` values of the
+// manifest `config_schema`, see test/manifest.test.js) and normalization, so
+// the rest of the code never deals with strings, blanks or `undefined`.
 // -----------------------------------------------------------------------------
 
-// Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
+import { DEFAULT_PORT } from './radiotherm/client.js';
+import { CELSIUS, UNITS } from './units.js';
+
+export const LANGUAGES = ['en', 'fr', 'de', 'es'];
+
+// Seconds between two reads of every thermostat (`poll_interval` options).
+export const POLL_INTERVALS = [30, 60, 120, 300];
+
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+  hosts: '',
+  poll_interval: '60',
+  temperature_unit: CELSIUS,
+  allow_control: false,
+  setpoint_hold: false,
+  language: 'fr',
+};
+
+const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::(\d{1,5}))?$/;
+const MAX_HOSTS = 16;
+
+/**
+ * Parse the address list (commas, semicolons, spaces or new lines). IPv4
+ * addresses only, with an optional port (a test thermostat).
+ * @param {unknown} raw
+ * @returns {{ hosts: Array<{ host: string, port: number }>, invalid: string[] }}
+ */
+export function parseHosts(raw) {
+  const hosts = [];
+  const invalid = [];
+  const entries = typeof raw === 'string' ? raw.split(/[\s,;]+/) : [];
+  for (const entry of entries) {
+    const text = entry.trim();
+    if (!text) {
+      continue;
+    }
+    const match = text.match(IPV4);
+    const port = match?.[5] === undefined ? DEFAULT_PORT : Number(match[5]);
+    if (
+      !match ||
+      !match.slice(1, 5).every((part) => Number(part) <= 255) ||
+      port < 1 ||
+      port > 65535
+    ) {
+      invalid.push(text);
+      continue;
+    }
+    // Leading zeros would make another string for the same address.
+    const host = match.slice(1, 5).map(Number).join('.');
+    if (
+      !hosts.some((known) => known.host === host && known.port === port) &&
+      hosts.length < MAX_HOSTS
+    ) {
+      hosts.push({ host, port });
+    }
+  }
+  return { hosts, invalid };
+}
+
+const pick = (value, allowed, fallback) => {
+  const number = Number(value);
+  return allowed.includes(number) ? number : Number(fallback);
+};
+
+const bool = (value, fallback) => {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  if (value === 'true' || value === 1 || value === '1') {
+    return true;
+  }
+  if (value === 'false' || value === 0 || value === '0') {
+    return false;
+  }
+  return fallback;
 };
 
 /**
- * Merge the user config with the defaults.
- * @param {Record<string, unknown>} raw config returned by the SDK
+ * @param {Record<string, unknown>} raw the configuration returned by the SDK
  */
 export function normalizeConfig(raw = {}) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const { hosts, invalid } = parseHosts(
+    typeof source.hosts === 'string' ? source.hosts : DEFAULT_CONFIG.hosts,
+  );
   return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    hosts,
+    invalidHosts: invalid,
+    pollSeconds: pick(source.poll_interval, POLL_INTERVALS, DEFAULT_CONFIG.poll_interval),
+    unit: UNITS.includes(source.temperature_unit)
+      ? source.temperature_unit
+      : DEFAULT_CONFIG.temperature_unit,
+    allowControl: bool(source.allow_control, DEFAULT_CONFIG.allow_control),
+    hold: bool(source.setpoint_hold, DEFAULT_CONFIG.setpoint_hold),
+    language: LANGUAGES.includes(source.language) ? source.language : DEFAULT_CONFIG.language,
   };
 }

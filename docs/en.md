@@ -1,61 +1,135 @@
-# Demo Devices Template
+# Radio Thermostat
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Read and control your **Radio Thermostat Wi-Fi thermostats** (CT30, CT50, CT80, and the 3M Filtrete
+models built on them) from Gladys, on your local network, without any cloud: room temperature, heating and
+cooling setpoints, mode, fan, what the HVAC is doing now, and humidity on the CT80.
 
-## What you get
+> **Developed without the hardware: feedback welcome.** This integration was written from the public
+> "Radio Thermostat Wi-Fi API" documentation and the open-source libraries that use it (radiotherm, Home
+> Assistant, openHAB), and tested against a simulated thermostat. If your thermostat behaves differently,
+> open an issue at https://github.com/guim31/gladys-radio-thermostat/issues.
+>
+> Not affiliated with Radio Thermostat Company of America or 3M. Filtrete is a trademark of 3M.
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+## Requirements
+
+- Gladys Assistant 5.2 or later.
+- A Radio Thermostat with its Wi-Fi module (CT30, CT50, CT80, 3M-50, Filtrete 3M-22/3M-50…), already on your
+  Wi-Fi network, on the same local network as Gladys.
+- Its **IP address**. Your router lists it (the device often appears as `thermostat-XX-XX-XX`). Give it a fixed
+  address (DHCP reservation) in your router.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+In Gladys, open **Integrations → Radio Thermostat → Configuration**:
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+| Field                                   | What it does                                                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| IP addresses of the thermostats         | One or more IPv4 addresses, separated by commas.                                                                                |
+| Refresh interval                        | How often each thermostat is read: 30 s, 1 min (default), 2 or 5 min. These thermostats are slow, one minute is a good pace.    |
+| Temperature unit                        | Celsius (default) or Fahrenheit, for the new devices. The thermostat always works in °F: Gladys converts, to the half degree.   |
+| Allow Gladys to control the thermostats | Off by default: Gladys only reads. Turn it on to change setpoints, mode, fan and schedule from Gladys.                          |
+| Hold the setpoints set by Gladys        | Off: a setpoint from Gladys lasts until the next period of the thermostat schedule. On: it stays until the schedule is resumed. |
+| Language of the device names            | Language of the names given to new devices, their features, the fan options and the trigger messages. French by default.        |
 
-## Actions
+Save, then open the **Discovery** tab: one device per thermostat, named after the name set in the thermostat
+and its model, for example `Living room (CT50)`. Add it to Gladys.
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+The **Check the thermostats** button reads every address at once and tells which thermostats answer, with
+their temperature.
 
-## Scenes
+## The device
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+| Feature          | In Gladys                                                                   |
+| ---------------- | --------------------------------------------------------------------------- |
+| Temperature      | Room temperature, to the tenth of a degree.                                 |
+| Heating setpoint | Target temperature in heat mode (and the lower one in auto), half a degree. |
+| Cooling setpoint | Target temperature in cool mode (and the upper one in auto), half a degree. |
+| Mode             | Off, Heat, Cool, Auto.                                                      |
+| Running          | What the HVAC does now: idle, heating, cooling.                             |
+| Fan              | Fan mode (see below).                                                       |
+| Humidity         | Relative humidity, in % (CT80 with a humidity sensor only).                 |
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+Setpoints can be set from 5 to 32 °C (40 to 90 °F). Gladys sends them in °F rounded to the half degree, as
+the thermostat expects, and shows them back to the half degree of your unit.
 
-## Dashboard
+### Fan
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+**Auto** (the fan runs with the heating or cooling), **On** (always on) and, on the CT80 only, **Circulate**
+(the fan runs part of the time). In scenes, Gladys stores them as the Auto, High and Low fan modes.
+
+## Control
+
+Nothing is sent to the thermostat until **Allow Gladys to control the thermostats** is on: heating and cooling
+deserve a deliberate choice. Then:
+
+- a heating setpoint is sent in heat or auto mode, a cooling setpoint in cool or auto mode, always with the
+  current mode, so it never switches the mode by itself. Off, the thermostat refuses setpoints: choose a mode
+  first;
+- by default a setpoint from Gladys is temporary: the thermostat schedule takes over at its next period.
+  With **Hold the setpoints set by Gladys**, it stays until the schedule is resumed;
+- a refused command shows an error in red in Gladys, and the device shows the real value again.
+
+## Dashboard widget
+
+The **Radio Thermostat** widget shows, for the thermostat chosen in its settings:
+
+- the room temperature and, on a CT80, the humidity (can be hidden), live;
+- the mode, what it does now, the setpoint of the running mode (both in auto), whether it follows its
+  schedule, holds, or has a setpoint until the next period, and the fan;
+- with control on: buttons to lower or raise the setpoint by half a degree (can be hidden), and a
+  **Hold** / **Resume schedule** button (shown when enabled in the widget settings; in auto, only when the setpoint buttons are hidden, for lack of room).
+
+## Scene triggers
+
+**Changed on the thermostat** fires when someone changes the mode, a setpoint or the fan on the thermostat
+itself (its buttons, its app), not Gladys nor the schedule. Filters: the thermostat, and what changed (Mode
+changed, Heating setpoint changed, Cooling setpoint changed, Fan changed). Variables: `changed`, `previous`,
+`current` (`off`/`heat`/`cool`/`auto`, `auto`/`circulate`/`on`, or the setpoint in your unit), and `message`,
+a ready-made text such as "Living room (CT50): Heating setpoint changed, 19 °C → 22 °C".
+
+**Thermostat not answering** fires once when a thermostat stops answering (about three reads in a row), and
+again only after it answered in between. Variables: `host` and `message`.
+
+## Scene action
+
+**Hold or resume the schedule**: **Hold the setpoint** keeps the current setpoint (the schedule stops changing
+it), **Follow the schedule** lets the thermostat follow its weekly schedule again. Needs control on.
+
+## Scene examples
+
+- **Away for the weekend**: on Friday at 6 pm, set the heating setpoint to 16 °C, then **Hold or resume the
+  schedule** → Hold the setpoint; on Sunday at 4 pm, → Follow the schedule.
+- **Someone turned the dial**: on **Changed on the thermostat**, send `{{triggerEvent.data.message}}` to your
+  phone.
+- **Window open**: when the window sensor opens, set the mode to Off; when it closes, back to Heat.
+- **Wi-Fi trouble**: on **Thermostat not answering**, send `{{triggerEvent.data.message}}`.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- **"No thermostat answers"**: check the IP address (give it a fixed one), that the thermostat shows the Wi-Fi
+  icon, and that `http://<IP address>/tstat` opens in a browser on your network.
+- **Commands are refused**: turn on **Allow Gladys to control the thermostats**. In off mode, choose a mode
+  before a setpoint.
+- **Slow or missing answers**: these thermostats answer slowly, especially while the HVAC switches on or off.
+  The integration sends one request at a time and waits up to 20 seconds; a busy answer is simply read again at
+  the next refresh. Keep the refresh at one minute or more.
+- **More details**: the integration logs (Gladys → Integrations → Radio Thermostat → Logs) only show the life
+  of the thermostats at the normal level; set `LOG_LEVEL=debug` on the container for every read.
+
+## Limits
+
+- Local API only (HTTP, port 80, no password: anyone on your network can reach the thermostat). The Radio
+  Thermostat cloud and its app are not used.
+- No automatic discovery: the thermostat announces itself with a protocol the Gladys container cannot see.
+  Enter its IP address.
+- Not exposed: the weekly schedules, the CT80 program modes (A/B, vacation, holiday), the energy LED, the
+  remote temperature, the humidifier and dehumidifier settings of the CT80.
+- "Changed on the thermostat" tells a setpoint changed by hand from one changed by the schedule through the
+  "override" and "hold" flags of the thermostat: a firmware that does not set them only reports mode and fan
+  changes.
+
+## Supported models
+
+CT30 (all versions, including the 3M-50 and Filtrete 3M-22 built on it), CT50, CT80 (Rev A and Rev B), with the
+Radio Thermostat Wi-Fi module (USNAP RTCOA-U Wi-Fi). Other models speaking the same API may work.
