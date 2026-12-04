@@ -101,6 +101,12 @@ test('a device keeps the unit it was created with when the configuration changes
   world.thermostats[0].tstat.temp = 71.6;
   await world.hub.pollAll();
   assert.equal(state(world, 'ct50', FEATURE_KEYS.TEMPERATURE), 22);
+  // Discovery offers no "Update" to °F for a device created in °C.
+  assert.ok(
+    deviceOf(world, 'ct50')
+      .features.filter((f) => f.unit && f.unit !== 'percent')
+      .every((f) => f.unit === 'celsius'),
+  );
 });
 
 test('setpoint in °C: sent in °F to the half degree, read back within 0.5 °C', async (t) => {
@@ -388,4 +394,93 @@ test('adding the device in Gladys publishes all its states and refreshes the wid
   await createAll(world);
   assert.equal(state(world, 'ct50', FEATURE_KEYS.TEMPERATURE), 20.3);
   assert.ok(world.fake.widgetRefreshes.includes('thermostat'));
+});
+
+test('a setpoint is built from the mode read now, not from the last poll', async (t) => {
+  const world = await createdWorld(t);
+  const [thermostat] = world.thermostats;
+  // Switched off at the wall since the last read: refused, nothing sent.
+  thermostat.tstat.tmode = 0;
+  let ack = await setValue(world, 'ct50', FEATURE_KEYS.TARGET_HEAT, 21);
+  assert.equal(ack.success, false);
+  assert.match(ack.error.en, /off: choose a mode first/);
+  // Switched to cool at the wall: a heat setpoint is refused, the mode stays.
+  thermostat.tstat.tmode = 2;
+  ack = await setValue(world, 'ct50', FEATURE_KEYS.TARGET_HEAT, 21);
+  assert.equal(ack.success, false);
+  assert.deepEqual(thermostat.posts(), []);
+  assert.equal(thermostat.tstat.tmode, 2);
+});
+
+test('a mode change carries the setpoint read now, not an old one', async (t) => {
+  const world = await createdWorld(t);
+  const [thermostat] = world.thermostats;
+  thermostat.tstat.t_cool = 80;
+  assert.equal((await setValue(world, 'ct50', FEATURE_KEYS.MODE, 2)).success, true);
+  assert.deepEqual(thermostat.posts().at(-1), { tmode: 2, t_cool: 80 });
+});
+
+test('another thermostat at a known address is identified again, never mixed up', async (t) => {
+  const first = await createWorld();
+  await createAll(first);
+  const address = first.thermostats[0].address;
+  const [host, port] = address.split(':');
+  const ct50 = first.fake.discoveredDevices[0];
+  await first.close();
+
+  const other = await new FakeThermostat('ct80').start(Number(port), host);
+  const world = await createWorld({
+    thermostats: [other],
+    config: { hosts: address },
+    created: [ct50],
+    dataDir: first.dataDir,
+  });
+  t.after(() => world.close());
+  assert.deepEqual(
+    world.fake.discoveredDevices.map((d) => d.name),
+    ['Upstairs (CT80)'],
+  );
+  assert.equal(state(world, 'ct50', FEATURE_KEYS.TEMPERATURE), undefined);
+  const ack = await world.fake.setValue(
+    ct50,
+    { external_id: featureId(world.gladys, 'ct50', FEATURE_KEYS.MODE) },
+    0,
+  );
+  assert.equal(ack.success, false);
+  assert.deepEqual(other.posts(), []);
+});
+
+test('widget nudge: refused, not clamped, from a setpoint outside the range', async (t) => {
+  const world = await createdWorld(t, { config: { temperature_unit: 'fahrenheit' } });
+  const [thermostat] = world.thermostats;
+  thermostat.tstat.tmode = 2;
+  thermostat.tstat.t_cool = 93;
+  const ack = await world.fake.widgetAction(
+    'thermostat',
+    'cool_up',
+    {},
+    { settings: { device: deviceExternalId(world.gladys, 'ct50') } },
+  );
+  assert.equal(ack.success, false);
+  assert.match(ack.error.en, /out of range: 40 to 90 °F/);
+  assert.deepEqual(thermostat.posts(), []);
+});
+
+test('two quick nudges make a whole degree', async (t) => {
+  const world = await createdWorld(t);
+  const settings = { settings: { device: deviceExternalId(world.gladys, 'ct50') } };
+  await Promise.all([
+    world.fake.widgetAction('thermostat', 'heat_up', {}, settings),
+    world.fake.widgetAction('thermostat', 'heat_up', {}, settings),
+  ]);
+  assert.equal(state(world, 'ct50', FEATURE_KEYS.TARGET_HEAT), 21);
+});
+
+test('a read still running is not queued again by the timer', async (t) => {
+  const world = await createdWorld(t);
+  const [thermostat] = world.thermostats;
+  thermostat.delayMs = 100;
+  const reads = t.mock.method(world.hub, 'read');
+  await Promise.all([world.hub.pollAll(), world.hub.pollAll(), world.hub.pollAll()]);
+  assert.equal(reads.mock.callCount(), 1);
 });

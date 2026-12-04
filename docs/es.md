@@ -79,7 +79,7 @@ El widget **Radio Thermostat** muestra, para el termostato elegido en su configu
 - el modo, lo que hace ahora, la consigna del modo actual (las dos en auto), si sigue su programa, mantiene la
   consigna o tiene una consigna hasta el siguiente periodo, y el ventilador;
 - con el control activado: botones para bajar o subir la consigna medio grado (se pueden ocultar), y un botón
-  **Mantener** / **Reanudar programa** (si se activa en la configuración del widget, no en modo auto).
+  **Mantener** / **Reanudar programa** (si se activa en la configuración del widget; en auto, solo si los botones de consigna están ocultos, por falta de espacio).
 
 ## Disparadores de escena
 

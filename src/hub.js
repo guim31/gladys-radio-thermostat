@@ -254,8 +254,14 @@ export class ThermostatHub {
   }
 
   async publishDevices() {
+    // A device already created keeps its unit: a unit change in the
+    // configuration must not offer an "Update" mixing °C and °F.
     const devices = this.identified().map((record) =>
-      buildDevice(this.gladys, { ...record.info, host: record.host }, this.config),
+      buildDevice(
+        this.gladys,
+        { ...record.info, host: record.host },
+        { ...this.config, unit: this.unitOf(record, FEATURE_KEYS.TEMPERATURE) },
+      ),
     );
     await this.gladys.publishDiscoveredDevices(devices);
   }
@@ -332,6 +338,8 @@ export class ThermostatHub {
     const halfPeriod = (this.config.pollSeconds * 1000) / 2;
     await Promise.all(
       [...this.records.values()]
+        // A read still queued or running (slow thermostat) is not doubled.
+        .filter((record) => !(record.reading > 0))
         .filter((record) => !skipRecent || this.now() - record.lastReadAt >= halfPeriod)
         .map((record) => this.refresh(record)),
     );
@@ -340,14 +348,19 @@ export class ThermostatHub {
 
   /** Reads one thermostat and publishes what changed. Never throws. */
   refresh(record, { forceTargets = false } = {}) {
-    return this.exclusive(record, () => this.read(record, { forceTargets }));
+    record.reading = (record.reading ?? 0) + 1;
+    return this.exclusive(record, () => this.read(record, { forceTargets })).finally(() => {
+      record.reading -= 1;
+    });
   }
 
   async read(record, { forceTargets }) {
     record.lastReadAt = this.now();
     const { client } = record;
     try {
-      if (!record.info) {
+      // The address may now be another thermostat (DHCP): its identity is
+      // checked at the first read and after every outage.
+      if (!record.info || !record.verified) {
         await this.identify(record);
       }
       const status = await client.readStatus();
@@ -393,8 +406,10 @@ export class ThermostatHub {
       record.readings = readings;
       await this.detectChanges(record, previous, readings);
       await this.publishStates(record);
+      return true;
     } catch (err) {
       this.failed(record, err);
+      return false;
     }
   }
 
@@ -410,14 +425,31 @@ export class ThermostatHub {
         }
       }
     }
+    const before = record.info;
     record.info = { uuid: info.uuid, model: info.model, name: info.name, hasHumidity };
-    logger.info(
-      `Found ${this.label(record)} at ${hostText(record)} (firmware ${info.firmware ?? '?'}, API ${
-        info.apiVersion ?? '?'
-      })`,
-    );
-    await this.save();
-    await this.publishDevices();
+    record.verified = true;
+    const changed =
+      !before ||
+      before.uuid !== info.uuid ||
+      before.model !== info.model ||
+      before.name !== info.name ||
+      before.hasHumidity !== hasHumidity;
+    if (before && before.uuid !== info.uuid) {
+      // Another thermostat at this address: nothing of the old one carries over.
+      logger.info(`Another thermostat answers at ${hostText(record)} now`);
+      record.readings = {};
+      record.expected.clear();
+      record.offlineFired = false;
+    }
+    if (changed) {
+      logger.info(
+        `Found ${this.label(record)} at ${hostText(record)} (firmware ${info.firmware ?? '?'}, API ${
+          info.apiVersion ?? '?'
+        })`,
+      );
+      await this.save();
+      await this.publishDevices();
+    }
   }
 
   reachableAgain(record) {
@@ -432,7 +464,7 @@ export class ThermostatHub {
   }
 
   failed(record, err) {
-    record.lastReadOk = err instanceof ThermostatBusy;
+    record.lastReadOk = false;
     if (err instanceof ThermostatBusy) {
       // Busy while switching the HVAC: the next read gets the values.
       logger.debug(`${this.label(record)}: ${err.message}`);
@@ -450,6 +482,7 @@ export class ThermostatHub {
         );
       }
       record.reachable = false;
+      record.verified = false;
       this.requestWidgetRefresh();
       if (record.info && !record.offlineFired && this.createdDevice(record)) {
         record.offlineFired = true;
@@ -637,51 +670,61 @@ export class ThermostatHub {
     }
   }
 
-  /** Makes sure the mode and setpoints are known before a command. */
-  async ensureRead(record) {
-    if (record.readings.tmode === undefined) {
-      await this.read(record, { forceTargets: true });
-      if (record.readings.tmode === undefined) {
-        throw new ActionFailure(ERRORS.unreachable);
-      }
+  /**
+   * Reads the thermostat now, inside the lock of a command: the mode and
+   * setpoints the command is built from are never older than the command.
+   */
+  async freshRead(record, { forceTargets = false } = {}) {
+    if (!(await this.read(record, { forceTargets }))) {
+      throw new ActionFailure(ERRORS.unreachable);
     }
   }
 
   setSetpoint(record, key, value) {
     return this.exclusive(record, async () => {
-      const unit = this.unitOf(record, key);
-      const range = SETPOINT_RANGE[unit];
-      if (!Number.isFinite(value) || value < range.min || value > range.max) {
-        throw new ActionFailure(outOfRange(range.min, range.max, SYMBOL[unit]));
-      }
-      await this.ensureRead(record);
-      const { tmode } = record.readings;
-      if (tmode === TMODE.OFF) {
-        throw new ActionFailure(ERRORS.thermostatOff);
-      }
-      const heat = key === FEATURE_KEYS.TARGET_HEAT;
-      if ((heat && tmode === TMODE.COOL) || (!heat && tmode === TMODE.HEAT)) {
-        throw new ActionFailure(ERRORS.notInAuto);
-      }
-      const fahrenheit = toFahrenheit(value, unit);
-      // The mode is sent along: a lone t_heat switches some firmwares to heat.
-      const fields = { tmode, [heat ? 't_heat' : 't_cool']: fahrenheit };
-      if (this.config.hold) {
-        fields.hold = 1;
-      }
-      await this.send(record, fields);
-      this.applied(record, heat ? 'heat-setpoint' : 'cool-setpoint', {
-        [heat ? 'heat' : 'cool']: fahrenheit,
-        ...(this.config.hold ? { hold: 1 } : { override: 1 }),
-      });
-      logger.info(
-        `${this.label(record)}: ${heat ? 'heating' : 'cooling'} setpoint set to ${setpointValue(
-          fahrenheit,
-          unit,
-        )} ${SYMBOL[unit]}${this.config.hold ? ' (hold)' : ''}`,
-      );
-      await this.publishStates(record);
+      this.checkRange(record, key, value);
+      await this.freshRead(record);
+      await this.applySetpoint(record, key, value);
     });
+  }
+
+  checkRange(record, key, value) {
+    const unit = this.unitOf(record, key);
+    const range = SETPOINT_RANGE[unit];
+    if (!Number.isFinite(value) || value < range.min || value > range.max) {
+      throw new ActionFailure(outOfRange(range.min, range.max, SYMBOL[unit]));
+    }
+  }
+
+  /** Sends a setpoint, from readings just read under the lock. */
+  async applySetpoint(record, key, value) {
+    const unit = this.unitOf(record, key);
+    const { tmode } = record.readings;
+    if (tmode === TMODE.OFF) {
+      throw new ActionFailure(ERRORS.thermostatOff);
+    }
+    const heat = key === FEATURE_KEYS.TARGET_HEAT;
+    if ((heat && tmode === TMODE.COOL) || (!heat && tmode === TMODE.HEAT)) {
+      throw new ActionFailure(ERRORS.notInAuto);
+    }
+    const fahrenheit = toFahrenheit(value, unit);
+    // The mode is sent along: a lone t_heat switches some firmwares to heat.
+    const fields = { tmode, [heat ? 't_heat' : 't_cool']: fahrenheit };
+    if (this.config.hold) {
+      fields.hold = 1;
+    }
+    await this.send(record, fields);
+    this.applied(record, heat ? 'heat-setpoint' : 'cool-setpoint', {
+      [heat ? 'heat' : 'cool']: fahrenheit,
+      ...(this.config.hold ? { hold: 1 } : { override: 1 }),
+    });
+    logger.info(
+      `${this.label(record)}: ${heat ? 'heating' : 'cooling'} setpoint set to ${setpointValue(
+        fahrenheit,
+        unit,
+      )} ${SYMBOL[unit]}${this.config.hold ? ' (hold)' : ''}`,
+    );
+    await this.publishStates(record);
   }
 
   setMode(record, value) {
@@ -689,7 +732,8 @@ export class ThermostatHub {
       if (!Object.values(TMODE).includes(value)) {
         throw new ActionFailure(ERRORS.invalidValue);
       }
-      await this.ensureRead(record);
+      // Both setpoints fresh: the one sent along must not undo a wall change.
+      await this.freshRead(record, { forceTargets: true });
       const fields = { tmode: value };
       // Switching to heat or cool clears the setpoint on some firmwares
       // (openHAB): the known one is sent along, as Home Assistant does.
@@ -746,17 +790,21 @@ export class ThermostatHub {
     this.assertControl();
     const record = this.require(deviceExternalId);
     const key = which === 'cool' ? FEATURE_KEYS.TARGET_COOL : FEATURE_KEYS.TARGET_HEAT;
-    const current = record.readings[which === 'cool' ? 'cool' : 'heat'];
-    if (typeof current !== 'number') {
-      throw new ActionFailure(ERRORS.unreachable);
-    }
     const unit = this.unitOf(record, key);
-    const range = SETPOINT_RANGE[unit];
-    const target = Math.min(
-      range.max,
-      Math.max(range.min, setpointValue(current, unit) + steps * 0.5),
-    );
-    await this.setSetpoint(record, key, target);
+    // Read and computed under the lock: two quick taps make a whole degree.
+    const target = await this.exclusive(record, async () => {
+      await this.freshRead(record);
+      const current = record.readings[which === 'cool' ? 'cool' : 'heat'];
+      if (typeof current !== 'number') {
+        throw new ActionFailure(ERRORS.unreachable);
+      }
+      const value = setpointValue(current, unit) + steps * 0.5;
+      // Outside the range Gladys writes (set at the thermostat): refused, never clamped
+      // the other way.
+      this.checkRange(record, key, value);
+      await this.applySetpoint(record, key, value);
+      return value;
+    });
     return { record, key, target, unit, symbol: SYMBOL[unit] };
   }
 

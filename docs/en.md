@@ -78,7 +78,7 @@ The **Radio Thermostat** widget shows, for the thermostat chosen in its settings
 - the mode, what it does now, the setpoint of the running mode (both in auto), whether it follows its
   schedule, holds, or has a setpoint until the next period, and the fan;
 - with control on: buttons to lower or raise the setpoint by half a degree (can be hidden), and a
-  **Hold** / **Resume schedule** button (shown when enabled in the widget settings, not in auto mode).
+  **Hold** / **Resume schedule** button (shown when enabled in the widget settings; in auto, only when the setpoint buttons are hidden, for lack of room).
 
 ## Scene triggers
 

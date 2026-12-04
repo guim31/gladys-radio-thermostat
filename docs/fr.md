@@ -80,8 +80,7 @@ Le widget **Radio Thermostat** affiche, pour le thermostat choisi dans ses régl
 - le mode, ce qu'il fait, la consigne du mode en cours (les deux en auto), s'il suit son programme, maintient
   sa consigne ou garde une consigne jusqu'à la période suivante, et la ventilation ;
 - avec le pilotage activé : des boutons pour baisser ou monter la consigne d'un demi-degré (masquables), et un
-  bouton **Maintenir** / **Reprendre le prog.** (affiché s'il est activé dans les réglages du widget, pas en
-  mode auto).
+  bouton **Maintenir** / **Reprendre le prog.** (affiché s'il est activé dans les réglages du widget ; en auto, seulement si les boutons de consigne sont masqués, faute de place).
 
 ## Déclencheurs de scène
 

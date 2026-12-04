@@ -78,8 +78,7 @@ Das Widget **Radio Thermostat** zeigt für das in seinen Einstellungen gewählte
 - den Modus, was es gerade tut, den Sollwert des aktuellen Modus (beide im Automatikmodus), ob es seinem
   Programm folgt, den Sollwert hält oder einen Sollwert bis zur nächsten Phase hat, und den Lüfter;
 - mit eingeschalteter Steuerung: Tasten, um den Sollwert um ein halbes Grad zu senken oder zu erhöhen
-  (ausblendbar), und eine Taste **Halten** / **Programm fortsetzen** (wenn in den Widget-Einstellungen
-  aktiviert, nicht im Automatikmodus).
+  (ausblendbar), und eine Taste **Halten** / **Programm fortsetzen** (wenn in den Widget-Einstellungen aktiviert; im Automatikmodus nur, wenn die Sollwert-Tasten ausgeblendet sind, aus Platzgründen).
 
 ## Szenen-Auslöser
 
