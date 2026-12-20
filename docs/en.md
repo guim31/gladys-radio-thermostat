@@ -13,7 +13,7 @@ cooling setpoints, mode, fan, what the HVAC is doing now, and humidity on the CT
 
 ## Requirements
 
-- Gladys Assistant 5.2 or later.
+- Gladys Assistant 5.3 or later.
 - A Radio Thermostat with its Wi-Fi module (CT30, CT50, CT80, 3M-50, Filtrete 3M-22/3M-50…), already on your
   Wi-Fi network, on the same local network as Gladys.
 - Its **IP address**. Your router lists it (the device often appears as `thermostat-XX-XX-XX`). Give it a fixed

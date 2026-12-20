@@ -14,7 +14,7 @@ CT80.
 
 ## Prérequis
 
-- Gladys Assistant 5.2 ou plus récent.
+- Gladys Assistant 5.3 ou plus récent.
 - Un Radio Thermostat avec son module Wi-Fi (CT30, CT50, CT80, 3M-50, Filtrete 3M-22/3M-50…), déjà connecté à
   votre Wi-Fi, sur le même réseau local que Gladys.
 - Son **adresse IP**. Votre box l'affiche (l'appareil apparaît souvent sous le nom `thermostat-XX-XX-XX`).
