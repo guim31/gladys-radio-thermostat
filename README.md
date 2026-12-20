@@ -30,7 +30,7 @@ One Gladys device per thermostat:
 
 ## Requirements
 
-- Gladys Assistant **5.2.0** or later (thermostat mode and running-state features).
+- Gladys Assistant **5.3.0** or later (thermostat mode and running-state features since 5.2.0, catalog countries since 5.3.0).
 - The thermostat on your Wi-Fi, on the same network as Gladys, with a fixed IP address.
 
 ## Installation

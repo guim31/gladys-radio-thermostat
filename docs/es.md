@@ -13,7 +13,7 @@ y refrigeración, modo, ventilador, lo que hace la instalación ahora y la humed
 
 ## Requisitos
 
-- Gladys Assistant 5.2 o posterior.
+- Gladys Assistant 5.3 o posterior.
 - Un Radio Thermostat con su módulo wifi (CT30, CT50, CT80, 3M-50, Filtrete 3M-22/3M-50…), ya conectado a su
   wifi, en la misma red local que Gladys.
 - Su **dirección IP**. Su router la muestra (el aparato suele aparecer como `thermostat-XX-XX-XX`). Asígnele una

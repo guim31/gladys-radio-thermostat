@@ -13,7 +13,7 @@ Kühl-Solltemperatur, Modus, Lüfter, was die Anlage gerade tut, und die Luftfeu
 
 ## Voraussetzungen
 
-- Gladys Assistant 5.2 oder neuer.
+- Gladys Assistant 5.3 oder neuer.
 - Ein Radio Thermostat mit WLAN-Modul (CT30, CT50, CT80, 3M-50, Filtrete 3M-22/3M-50…), bereits in deinem
   WLAN, im selben lokalen Netz wie Gladys.
 - Seine **IP-Adresse**. Dein Router zeigt sie an (das Gerät heißt oft `thermostat-XX-XX-XX`). Gib ihm im
